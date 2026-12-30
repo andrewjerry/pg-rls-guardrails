@@ -1,0 +1,70 @@
+{
+  "name": "pg-rls-guardrails",
+  "version": "0.0.0",
+  "description": "Multi-tenant PostgreSQL Row-Level Security SQL templates, pooler-safe parameterized context helpers, and non-superuser CI verification.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "author": "Andrew Jerry",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewjerry/pg-rls-guardrails.git"
+  },
+  "homepage": "https://github.com/andrewjerry/pg-rls-guardrails#readme",
+  "bugs": {
+    "url": "https://github.com/andrewjerry/pg-rls-guardrails/issues"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./sql": {
+      "types": "./dist/sql.d.ts",
+      "import": "./dist/sql.js"
+    }
+  },
+  "files": [
+    "dist",
+    "sql",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src test examples",
+    "test": "vitest run test/unit.test.ts",
+    "test:integration": "vitest run test/rls.integration.test.ts",
+    "test:all": "vitest run",
+    "quickstart": "node examples/quickstart.mjs"
+  },
+  "peerDependencies": {
+    "pg": ">=8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^22.19.1",
+    "@types/pg": "^8.15.6",
+    "eslint": "^9.39.1",
+    "pg": "^8.16.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.0",
+    "vitest": "^4.0.15"
+  },
+  "keywords": [
+    "postgresql",
+    "rls",
+    "row-level-security",
+    "multi-tenant",
+    "security",
+    "pgbouncer"
+  ]
+}

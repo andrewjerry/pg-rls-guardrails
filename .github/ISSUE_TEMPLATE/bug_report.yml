@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a defect in pg-rls-guardrails
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Minimal steps, SQL snippet, or test case that reproduces the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs actual behavior
+      description: What you expected to happen and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Runtime, PostgreSQL, and OS version
+      placeholder: "Node 22.x / PostgreSQL 16 / Linux"
+    validations:
+      required: true

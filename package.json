@@ -1,6 +1,6 @@
 {
   "name": "pg-rls-guardrails",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Multi-tenant PostgreSQL Row-Level Security SQL templates, pooler-safe parameterized context helpers, and non-superuser CI verification.",
   "license": "Apache-2.0",
   "type": "module",

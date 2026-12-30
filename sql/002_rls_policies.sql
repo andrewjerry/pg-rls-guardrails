@@ -9,6 +9,12 @@
 -- Force RLS on all tenant tables (prevents table-owner bypass)
 -- ---------------------------------------------------------------------------
 
+-- Keep FORCE ROW LEVEL SECURITY on tenant data tables so table owners cannot
+-- bypass isolation. Internal trigger/RPC-only tables (audit_log,
+-- rate_limit_counters) use ENABLE ROW LEVEL SECURITY + REVOKE ALL so
+-- SECURITY DEFINER functions still work under non-superuser table owners on
+-- managed Postgres.
+
 ALTER TABLE public.tenants             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tenants             FORCE ROW LEVEL SECURITY;
 
@@ -19,10 +25,8 @@ ALTER TABLE public.tenant_resources    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tenant_resources    FORCE ROW LEVEL SECURITY;
 
 ALTER TABLE public.audit_log           ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.audit_log           FORCE ROW LEVEL SECURITY;
 
 ALTER TABLE public.rate_limit_counters ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.rate_limit_counters FORCE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------------
 -- Recursion-safe helper (pinned search_path to prevent hijacking)
@@ -37,7 +41,7 @@ RETURNS BOOLEAN
 LANGUAGE sql
 SECURITY DEFINER
 STABLE
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog, public, pg_temp
 AS $$
   SELECT EXISTS (
     SELECT 1

@@ -8,7 +8,7 @@ export interface PgClient {
     text: string,
     values?: readonly unknown[],
   ): Promise<PgQueryResult<TRow>>;
-  release?: () => void;
+  release?: (err?: Error | boolean) => void;
 }
 
 export interface PgPool<TClient extends PgClient = PgClient> {

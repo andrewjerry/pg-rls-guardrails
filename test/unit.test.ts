@@ -189,10 +189,11 @@ describe('withTenantContext', () => {
     expect(release).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves the original error if ROLLBACK fails', async () => {
+  it('preserves the original error and passes rollback error to release if ROLLBACK fails', async () => {
+    const rollbackErr = new Error('rollback failed');
     const { client, release } = createMockClient(async (text) => {
       if (text === 'ROLLBACK') {
-        throw new Error('rollback failed');
+        throw rollbackErr;
       }
       return { rows: [] };
     });
@@ -204,6 +205,7 @@ describe('withTenantContext', () => {
       }),
     ).rejects.toThrow('original failure');
     expect(release).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledWith(rollbackErr);
   });
 
   it('does not call release when invoked with a direct client', async () => {
@@ -351,12 +353,16 @@ describe('sql loaders', () => {
     expect(getSqlFilePath('002_rls_policies.sql')).toContain('002_rls_policies.sql');
 
     const policies = await loadSqlFile('002_rls_policies.sql');
-    expect(policies).toContain('FORCE ROW LEVEL SECURITY');
+    expect(policies).toContain('ALTER TABLE public.tenants             FORCE ROW LEVEL SECURITY;');
+    expect(policies).toContain('ALTER TABLE public.tenant_memberships  FORCE ROW LEVEL SECURITY;');
+    expect(policies).toContain('ALTER TABLE public.tenant_resources    FORCE ROW LEVEL SECURITY;');
+    expect(policies).not.toContain('ALTER TABLE public.audit_log           FORCE ROW LEVEL SECURITY;');
+    expect(policies).not.toContain('ALTER TABLE public.rate_limit_counters FORCE ROW LEVEL SECURITY;');
     expect(policies).toContain("(SELECT NULLIF(current_setting('app.current_tenant_id', true), '')::uuid)");
-    expect(policies).toContain('SET search_path = pg_catalog, public');
+    expect(policies).toContain('SET search_path = pg_catalog, public, pg_temp');
 
     const all = await loadAllSql();
     expect(Object.keys(all)).toEqual([...SQL_FILES]);
-    expect(all['003_audit_and_rate_limit.sql']).toContain('SET search_path = pg_catalog, public');
+    expect(all['003_audit_and_rate_limit.sql']).toContain('SET search_path = pg_catalog, public, pg_temp');
   });
 });

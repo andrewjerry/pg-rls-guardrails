@@ -64,6 +64,7 @@ export async function withTenantContext<T, TClient extends PgClient>(
   const client = acquiredFromPool ? await poolOrClient.connect() : poolOrClient;
 
   let transactionOpen = false;
+  let releaseError: Error | undefined;
   try {
     await client.query('BEGIN');
     transactionOpen = true;
@@ -84,14 +85,19 @@ export async function withTenantContext<T, TClient extends PgClient>(
     if (transactionOpen) {
       try {
         await client.query('ROLLBACK');
-      } catch {
-        // Preserve the original failure rather than masking it with rollback errors.
+      } catch (rollbackErr) {
+        // Destroy the broken pooled connection while preserving the original error.
+        releaseError = rollbackErr instanceof Error ? rollbackErr : new Error(String(rollbackErr));
       }
     }
     throw err;
   } finally {
     if (acquiredFromPool && typeof client.release === 'function') {
-      client.release();
+      if (releaseError !== undefined) {
+        client.release(releaseError);
+      } else {
+        client.release();
+      }
     }
   }
 }

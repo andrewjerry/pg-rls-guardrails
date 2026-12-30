@@ -353,4 +353,75 @@ describe.skipIf(!hasDbConfig)('PostgreSQL RLS integration (non-superuser)', () =
     );
     expect(wrong.rows[0]?.ok).toBe(false);
   });
+
+  it('keeps audit triggers and rate limits working under a non-superuser table owner', async () => {
+    const ownerRole = 'rls_managed_owner';
+    await adminPool.query(`DROP ROLE IF EXISTS ${ownerRole}`);
+    await adminPool.query(`CREATE ROLE ${ownerRole} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+    await adminPool.query(`GRANT USAGE ON SCHEMA public TO ${ownerRole}`);
+
+    try {
+      await adminPool.query(`ALTER TABLE public.tenants OWNER TO ${ownerRole}`);
+      await adminPool.query(`ALTER TABLE public.tenant_memberships OWNER TO ${ownerRole}`);
+      await adminPool.query(`ALTER TABLE public.tenant_resources OWNER TO ${ownerRole}`);
+      await adminPool.query(`ALTER TABLE public.audit_log OWNER TO ${ownerRole}`);
+      await adminPool.query(`ALTER TABLE public.rate_limit_counters OWNER TO ${ownerRole}`);
+      await adminPool.query(`ALTER FUNCTION public.prevent_audit_log_mutation() OWNER TO ${ownerRole}`);
+      await adminPool.query(`ALTER FUNCTION public.audit_tenant_resource_change() OWNER TO ${ownerRole}`);
+      await adminPool.query(
+        `ALTER FUNCTION public.increment_rate_limit_counter(UUID, TEXT, TEXT, TIMESTAMPTZ) OWNER TO ${ownerRole}`,
+      );
+      await adminPool.query(
+        `ALTER FUNCTION public.has_active_membership(UUID, UUID, TEXT[]) OWNER TO ${ownerRole}`,
+      );
+
+      // Update a tenant resource so the audit_tenant_resource_change SECURITY DEFINER trigger inserts into audit_log.
+      await withTenantContext(
+        appPool,
+        TENANT_A,
+        async (tx) => {
+          await tx.query(`UPDATE public.tenant_resources SET name = 'alpha-v3' WHERE id = $1`, [
+            resourceAId,
+          ]);
+        },
+        { userId: USER_A },
+      );
+
+      // Increment rate_limit_counters via SECURITY DEFINER RPC.
+      const now = new Date('2026-06-15T13:00:05Z');
+      const rate = await withTenantContext(appPool, TENANT_A, (tx) =>
+        checkRateLimit(
+          tx,
+          TENANT_A,
+          USER_A,
+          { action: 'owner_check', limit: 5, window: 'minute' },
+          { now },
+        ),
+      );
+      expect(rate.limited).toBe(false);
+      expect(rate.count).toBe(1);
+      expect(rate.degraded).toBe(false);
+
+      // Direct table access remains blocked for app_user.
+      await expect(appPool.query('SELECT * FROM public.rate_limit_counters')).rejects.toMatchObject({
+        code: '42501',
+      });
+    } finally {
+      await adminPool.query(`ALTER TABLE public.tenants OWNER TO CURRENT_USER`);
+      await adminPool.query(`ALTER TABLE public.tenant_memberships OWNER TO CURRENT_USER`);
+      await adminPool.query(`ALTER TABLE public.tenant_resources OWNER TO CURRENT_USER`);
+      await adminPool.query(`ALTER TABLE public.audit_log OWNER TO CURRENT_USER`);
+      await adminPool.query(`ALTER TABLE public.rate_limit_counters OWNER TO CURRENT_USER`);
+      await adminPool.query(`ALTER FUNCTION public.prevent_audit_log_mutation() OWNER TO CURRENT_USER`);
+      await adminPool.query(`ALTER FUNCTION public.audit_tenant_resource_change() OWNER TO CURRENT_USER`);
+      await adminPool.query(
+        `ALTER FUNCTION public.increment_rate_limit_counter(UUID, TEXT, TEXT, TIMESTAMPTZ) OWNER TO CURRENT_USER`,
+      );
+      await adminPool.query(
+        `ALTER FUNCTION public.has_active_membership(UUID, UUID, TEXT[]) OWNER TO CURRENT_USER`,
+      );
+      await adminPool.query(`REVOKE USAGE ON SCHEMA public FROM ${ownerRole}`);
+      await adminPool.query(`DROP ROLE IF EXISTS ${ownerRole}`);
+    }
+  });
 });

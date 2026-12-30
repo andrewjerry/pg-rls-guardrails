@@ -1,6 +1,6 @@
 -- 003_audit_and_rate_limit.sql
 -- Append-only audit triggers and atomic sliding-window rate-limit counter.
--- All SECURITY DEFINER functions pin search_path to pg_catalog, public.
+-- All SECURITY DEFINER functions pin search_path to pg_catalog, public, pg_temp.
 
 -- ---------------------------------------------------------------------------
 -- Append-only enforcement on audit_log
@@ -10,7 +10,7 @@ CREATE OR REPLACE FUNCTION public.prevent_audit_log_mutation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog, public, pg_temp
 AS $$
 BEGIN
   RAISE EXCEPTION 'public.audit_log is append-only; % is not permitted', TG_OP
@@ -34,7 +34,7 @@ CREATE OR REPLACE FUNCTION public.audit_tenant_resource_change()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog, public, pg_temp
 AS $$
 DECLARE
   v_row      public.tenant_resources;
@@ -95,7 +95,7 @@ CREATE OR REPLACE FUNCTION public.increment_rate_limit_counter(
 RETURNS INTEGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog, public, pg_temp
 AS $$
 DECLARE
   v_active_tenant UUID;

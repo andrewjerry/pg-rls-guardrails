@@ -1,7 +1,7 @@
 # pg-rls-guardrails
 
 [![CI](https://github.com/andrewjerry/pg-rls-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/andrewjerry/pg-rls-guardrails/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/andrewjerry/pg-rls-guardrails)](https://github.com/andrewjerry/pg-rls-guardrails/releases)
+[![npm](https://img.shields.io/npm/v/pg-rls-guardrails)](https://www.npmjs.com/package/pg-rls-guardrails)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-339933.svg)](package.json)
 
@@ -66,6 +66,15 @@ docker compose down -v
 This stays focused on the RLS layer. ORMs, migration runners, connection poolers, cloud IAM, TLS, backups, and application-level RBAC belong elsewhere.
 
 ## Design notes
+
+```mermaid
+flowchart LR
+  App["App Request"] --> Pool["PgBouncer Transaction Pool"]
+  Pool --> Tx["BEGIN + set_config(tenant, true)"]
+  Tx --> Data["Tenant Tables (FORCE RLS)"]
+  Tx --> SecDef["SECURITY DEFINER (pinned search_path)"]
+  SecDef --> Internal["audit_log / rate_limit_counters (ENABLE RLS + REVOKE ALL)"]
+```
 
 - **Pooler-safe parameterization:** `withTenantContext` validates custom GUC names against `/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/` and runs `SELECT set_config($1, $2, true)` inside `BEGIN` / `COMMIT` or `ROLLBACK`. Setting `is_local = true` binds tenant context to the transaction instead of the session, avoiding cross-tenant leakage behind PgBouncer transaction pooling and removing SQL string interpolation. When `ROLLBACK` fails, the rollback error is passed to `client.release(err)` so `pg` destroys the broken connection.
 - **Fail-closed defaults:** Policies wrap `NULLIF(current_setting('app.current_tenant_id', true), '')::uuid` in a scalar subquery so PostgreSQL evaluates it once per statement (initPlan) and returns zero rows when unset or empty. `assertNonSuperuserRlsRole` checks both `rolsuper` and `rolbypassrls` on `pg_catalog.pg_roles`, and `checkRateLimit` blocks requests (`limited: true, degraded: true`) on database errors unless `failClosed: false` is set.
